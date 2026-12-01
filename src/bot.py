@@ -288,9 +288,11 @@ async def _enviar_respuesta(update: Update, context: ContextTypes.DEFAULT_TYPE, 
     if voz_activa:
         try:
             audio_bytes = await voz.texto_a_audio_bytes(texto, config.edge_tts_voice)
-            await update.message.reply_voice(voice=io.BytesIO(audio_bytes))
+            buf = io.BytesIO(audio_bytes)
+            buf.name = "reze.mp3"
+            await update.message.reply_audio(audio=buf, filename="reze.mp3", title="REZE")
         except Exception as exc:
-            logger.warning("No se pudo generar respuesta de voz: %s", exc)
+            logger.exception("No se pudo generar respuesta de voz: %s", exc)
 
 
 async def cmd_areas(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
