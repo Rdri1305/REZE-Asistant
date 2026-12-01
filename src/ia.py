@@ -1043,7 +1043,9 @@ async def _procesar_con_openai_compatible(
     historial: list[tuple[str, str]],
     mensaje_usuario: str,
 ) -> str:
-    client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=PROVIDER_TIMEOUT_SEC)
+    client = AsyncOpenAI(
+        base_url=base_url, api_key=api_key, timeout=PROVIDER_TIMEOUT_SEC, max_retries=0
+    )
     messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
     for rol, texto in historial:
         messages.append({"role": "user" if rol == "usuario" else "assistant", "content": texto})
@@ -1115,19 +1117,21 @@ async def procesar_mensaje(config: Config, mensaje_usuario: str) -> str:
             logger.warning("Gemini key #%d falló (%s); probando siguiente.", idx, exc)
 
     if config.groq_api_key:
-        try:
-            return await _procesar_con_openai_compatible(
-                config,
-                base_url="https://api.groq.com/openai/v1",
-                api_key=config.groq_api_key,
-                model=config.groq_model,
-                system_prompt=system_prompt,
-                historial=historial,
-                mensaje_usuario=mensaje_usuario,
-            )
-        except Exception as exc:
-            ultimo_error = exc
-            logger.warning("Groq falló (%s); probando siguiente.", exc)
+        groq_models = list(dict.fromkeys([config.groq_model, "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]))
+        for g_model in groq_models:
+            try:
+                return await _procesar_con_openai_compatible(
+                    config,
+                    base_url="https://api.groq.com/openai/v1",
+                    api_key=config.groq_api_key,
+                    model=g_model,
+                    system_prompt=system_prompt,
+                    historial=historial,
+                    mensaje_usuario=mensaje_usuario,
+                )
+            except Exception as exc:
+                ultimo_error = exc
+                logger.warning("Groq (%s) falló (%s); probando siguiente.", g_model, exc)
 
     if config.openrouter_api_key:
         try:
