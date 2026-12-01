@@ -291,6 +291,7 @@ async def _enviar_respuesta(update: Update, context: ContextTypes.DEFAULT_TYPE, 
                 texto,
                 config.edge_tts_voice,
                 rvc_enabled=config.rvc_enabled,
+                rvc_python_bin=config.rvc_python_bin,
                 rvc_model_path=config.rvc_model_path,
                 rvc_index_path=config.rvc_index_path,
             )

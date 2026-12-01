@@ -33,6 +33,7 @@ class Config:
     voice_reply_enabled: bool = False
     edge_tts_voice: str = "es-PE-CamilaNeural"
     rvc_enabled: bool = False
+    rvc_python_bin: Path | None = None
     rvc_model_path: Path | None = None
     rvc_index_path: Path | None = None
     backup_password: str | None = None
@@ -73,6 +74,7 @@ def load_config() -> Config:
     db_rel = os.getenv("DB_PATH", "reze.db").strip()
     db_path = Path(db_rel) if Path(db_rel).is_absolute() else BASE_DIR / db_rel
 
+    rvc_python_raw = os.getenv("RVC_PYTHON_BIN", "~/.rvc-venv/bin/python").strip()
     rvc_model_raw = os.getenv("RVC_MODEL_PATH", "").strip()
     rvc_index_raw = os.getenv("RVC_INDEX_PATH", "").strip()
 
@@ -99,6 +101,7 @@ def load_config() -> Config:
         voice_reply_enabled=os.getenv("VOICE_REPLY_ENABLED", "false").strip().lower() == "true",
         edge_tts_voice=os.getenv("EDGE_TTS_VOICE", "es-PE-CamilaNeural").strip(),
         rvc_enabled=os.getenv("RVC_ENABLED", "false").strip().lower() == "true",
+        rvc_python_bin=Path(rvc_python_raw).expanduser() if rvc_python_raw else None,
         rvc_model_path=(BASE_DIR / rvc_model_raw) if rvc_model_raw else None,
         rvc_index_path=(BASE_DIR / rvc_index_raw) if rvc_index_raw else None,
         backup_password=os.getenv("BACKUP_PASSWORD", "").strip() or None,
