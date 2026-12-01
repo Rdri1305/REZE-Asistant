@@ -58,3 +58,9 @@ def test_todas_las_herramientas_de_ia_estan_conectadas():
     assert len(nombres_declarados) == len(set(nombres_declarados))
     for nombre in nombres_declarados:
         assert f'nombre == "{nombre}"' in src_code, f"Falta handler en _ejecutar_herramienta para {nombre}"
+
+    # Verificar enrutamiento ligero de herramientas
+    salud_tools = {t["name"] for t in ia._seleccionar_tools("acabo de tomar sopita con galleta soda")}
+    assert "registrar_comida" in salud_tools
+    assert "buscar_receta" in salud_tools
+    assert len(salud_tools) < len(ia.TOOL_SPECS)

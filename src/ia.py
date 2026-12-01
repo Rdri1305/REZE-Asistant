@@ -536,21 +536,81 @@ TOOL_SPECS: list[dict[str, Any]] = [
 ]
 
 
-def _gemini_tools() -> types.Tool:
+_TOOL_GROUPS: dict[str, tuple[tuple[str, ...], set[str]]] = {
+    "finanzas": (
+        ("gast", "pag", "soles", "s/", "ingres", "plata", "dinero", "yape", "efectivo", "tarjeta",
+         "presupuesto", "balance", "prest", "debo", "debe", "cobr", "almuerz", "taxi", "pasaje", "transacci", "eran"),
+        {
+            "registrar_transaccion", "editar_transaccion", "eliminar_transaccion",
+            "consultar_finanzas", "listar_transacciones", "definir_presupuesto",
+            "estado_presupuestos", "registrar_prestamo", "listar_prestamos", "saldar_prestamo",
+        },
+    ),
+    "tareas_agenda": (
+        ("tarea", "pendiente", "hacer", "informe", "trabajo", "universidad", "proyecto", "termin", "pospon",
+         "olvida", "borra", "agenda", "horario", "calendario", "libre", "hoy", "mañana", "recuérdame",
+         "recuerdame", "avísame", "avisame", "recordatorio", "cumple", "aniversario", "fecha"),
+        {
+            "crear_tarea", "listar_tareas", "actualizar_tarea", "eliminar_tarea",
+            "crear_recordatorio", "listar_recordatorios", "obtener_agenda", "que_hago_ahora",
+            "clasificar_evento", "agregar_fecha_importante", "listar_fechas_importantes",
+        },
+    ),
+    "compras": (
+        ("compr", "lista", "filamento", "tienda", "mercado", "producto", "precio"),
+        {"anotar_compra", "listar_compras", "marcar_comprado", "registrar_transaccion"},
+    ),
+    "salud": (
+        ("comi", "comí", "desayun", "almorc", "almorz", "cen", "tomé", "tome", "sopita", "sopa",
+         "galleta", "kcal", "calor", "prote", "macro", "peso", "cintura", "cuello", "grasa", "medici",
+         "dorm", "sueño", "gustito", "pizza", "hamburguesa", "tequeño", "receta", "kefir", "kéfir", "whey"),
+        {
+            "registrar_medicion", "registrar_sueno", "agregar_receta", "sugerir_comidas",
+            "registrar_comida", "resumen_nutricion_hoy", "estado_gustitos", "buscar_receta",
+        },
+    ),
+    "areas_memoria": (
+        ("foco", "área", "area", "manga", "white noise", "música", "musica", "guitarra", "canal",
+         "stream", "desarrollo", "maker", "anki", "recuerda", "memoria", "personalidad", "sesión", "sesion"),
+        {
+            "registrar_sesion", "progreso_areas", "iniciar_foco", "terminar_foco",
+            "guardar_memoria", "ver_memoria", "olvidar_memoria", "actualizar_personalidad",
+        },
+    ),
+}
+
+_CORE_TOOLS = {"listar_tareas", "obtener_agenda", "guardar_memoria", "registrar_transaccion", "registrar_comida"}
+
+
+def _seleccionar_tools(mensaje: str) -> list[dict[str, Any]]:
+    """Devuelve solo las herramientas relevantes al mensaje para ahorrar tokens."""
+    txt = mensaje.lower()
+    elegidas: set[str] = set()
+    for keywords, names in _TOOL_GROUPS.values():
+        if any(kw in txt for kw in keywords):
+            elegidas.update(names)
+
+    if not elegidas:
+        elegidas = set(_CORE_TOOLS)
+
+    return [spec for spec in TOOL_SPECS if spec["name"] in elegidas]
+
+
+def _gemini_tools(specs: list[dict[str, Any]]) -> types.Tool:
     declarations = [
         types.FunctionDeclaration(
             name=spec["name"],
             description=spec["description"],
             parameters_json_schema=spec["parameters"],
         )
-        for spec in TOOL_SPECS
+        for spec in specs
     ]
     return types.Tool(function_declarations=declarations)
 
 
-def _openai_tools() -> list[dict[str, Any]]:
+def _openai_tools(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     tools = []
-    for spec in TOOL_SPECS:
+    for spec in specs:
         params = json.loads(json.dumps(spec["parameters"]))
         required = set(params.get("required", []))
         props = params.get("properties", {})
@@ -1017,7 +1077,7 @@ async def _procesar_con_gemini(
 
     gen_config = types.GenerateContentConfig(
         system_instruction=system_prompt,
-        tools=[_gemini_tools()],
+        tools=[_gemini_tools(_seleccionar_tools(mensaje_usuario))],
         temperature=0.2,
     )
 
@@ -1070,7 +1130,7 @@ async def _procesar_con_openai_compatible(
         messages.append({"role": "user" if rol == "usuario" else "assistant", "content": texto})
     messages.append({"role": "user", "content": mensaje_usuario})
 
-    tools = _openai_tools()
+    tools = _openai_tools(_seleccionar_tools(mensaje_usuario))
 
     for _ in range(MAX_TOOL_TURNS):
         resp = await asyncio.wait_for(
@@ -1123,7 +1183,7 @@ async def _procesar_con_openai_compatible(
 async def procesar_mensaje(config: Config, mensaje_usuario: str) -> str:
     """Intenta responder con Gemini, y si falla o no hay clave, rota a Groq y OpenRouter."""
     system_prompt = _build_system_prompt(config)
-    historial = await _cargar_historial_raw(config, limite=10)
+    historial = await _cargar_historial_raw(config, limite=6)
     ultimo_error: Exception | None = None
 
     for idx, key in enumerate(config.gemini_api_keys, start=1):
