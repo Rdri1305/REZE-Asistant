@@ -238,6 +238,24 @@ async def sugerir_comidas(
     ]
 
 
+async def buscar_receta(db_path: Path, query: str) -> dict[str, Any]:
+    """Busca recetas y alimentos por nombre para estimar kcal y macros."""
+    patron = f"%{query.strip()}%"
+    async with get_db(db_path) as db:
+        cur_r = await db.execute(
+            "SELECT nombre, categoria, kcal, proteina_g, es_gustito, notas FROM recetas WHERE LOWER(nombre) LIKE LOWER(?) LIMIT 5",
+            (patron,),
+        )
+        recetas = [dict(r) for r in await cur_r.fetchall()]
+
+        cur_a = await db.execute(
+            "SELECT nombre, unidad_base, kcal, proteina_g FROM alimentos WHERE LOWER(nombre) LIKE LOWER(?) LIMIT 5",
+            (patron,),
+        )
+        alimentos = [dict(a) for a in await cur_a.fetchall()]
+    return {"recetas": recetas, "alimentos": alimentos}
+
+
 async def registrar_comida(
     db_path: Path,
     tz: ZoneInfo,

@@ -262,6 +262,42 @@ INITIAL_AREAS: list[tuple[str, str, float, int]] = [
     ("Memoria y lectura", "Anki, lectura rápida, palacio de la memoria, perfilación", 3.0, 6),
 ]
 
+INITIAL_ALIMENTOS: list[tuple[str, str, float, float, float, float]] = [
+    ("Pechuga de pollo (cruda)", "100g", 120, 22.5, 0, 2.6),
+    ("Huevo entero", "unidad", 72, 6.3, 0.4, 4.8),
+    ("Arroz blanco cocido", "100g", 130, 2.7, 28.0, 0.3),
+    ("Papa amarilla/blanca", "100g", 87, 2.0, 20.0, 0.1),
+    ("Lentejas cocidas", "100g", 116, 9.0, 20.0, 0.4),
+    ("Avena en hojuelas", "100g", 389, 16.9, 66.3, 6.9),
+    ("Plátano", "unidad", 105, 1.3, 27.0, 0.4),
+    ("Mandarina", "unidad", 45, 0.7, 11.0, 0.3),
+    ("Pan integral", "unidad", 80, 3.5, 14.0, 1.0),
+    ("Palta (1/4 unidad)", "unidad", 80, 1.0, 4.0, 7.3),
+    ("Mantequilla de maní (1 cda)", "unidad", 95, 4.0, 3.0, 8.0),
+    ("Scoop Whey Protein", "unidad", 117, 24.0, 3.0, 1.0),
+    ("Galleta soda (1 paquete)", "unidad", 140, 3.0, 23.0, 4.0),
+]
+
+INITIAL_RECETAS: list[tuple[str, str, float, float, int, str]] = [
+    ("Avena con huevos (D1)", "desayuno", 770, 38, 0, "80g avena + leche/kéfir + plátano + mantequilla de maní + 2 huevos"),
+    ("Huevos y pan (D2)", "desayuno", 655, 30, 0, "3 huevos + 2 panes integrales + 1/4 palta + plátano + mandarina"),
+    ("Pancakes de avena (D3)", "desayuno", 655, 30, 0, "80g avena + 2 huevos + plátano + 1 cda mantequilla de maní"),
+    ("Omelette con tostadas (D4)", "desayuno", 640, 33, 0, "3 huevos con verduras + 3 tostadas + plátano"),
+    ("Pollo, arroz y menestra (A1)", "almuerzo", 640, 49, 0, "150g pechuga + 1 taza arroz + 1/2 taza menestra + ensalada"),
+    ("Pescado a la plancha (A2)", "almuerzo", 645, 47, 0, "150g pescado + 1 taza arroz + 1/2 taza menestra + ensalada"),
+    ("Arroz chaufa casero (A3)", "almuerzo", 670, 46, 0, "1.5 tazas arroz + 150g pechuga + 1 huevo + verduras"),
+    ("Estofado o saltado de pollo (A4)", "almuerzo", 665, 48, 0, "150g pechuga + 1 papa + 1 taza arroz"),
+    ("Sopa con fideos cabello de ángel", "almuerzo", 180, 6, 0, "Plato de caldo con fideos; si se acompaña con segundo, bajar arroz a 1/2-3/4 taza"),
+    ("Sopita proteica (C1)", "cena", 330, 31, 0, "500ml caldo verduras + 120g pechuga o 2 huevos + 1/2 papa"),
+    ("Salteado ligero (C2)", "cena", 335, 30, 0, "120g pechuga con verduras + 1/2 taza arroz"),
+    ("Ensalada proteica (C3)", "cena", 325, 41, 0, "150g pechuga + verduras + 1 huevo duro"),
+    ("Sándwich de pollo (C4)", "cena", 360, 30, 0, "2 panes integrales + 100g pechuga + 1/4 palta"),
+    ("Kéfir casero Vigor Light (800ml)", "piqueo", 345, 25, 0, "Bolsa 800ml fermentada para el día"),
+    ("Pizza (2-3 porciones)", "gustito", 750, 28, 1, "Antojo semanal"),
+    ("Hamburguesa con papas", "gustito", 850, 30, 1, "Antojo semanal"),
+    ("Tequeños con queso y hotdog", "gustito", 650, 20, 1, "Antojo semanal"),
+]
+
 
 def now_utc_iso() -> str:
     """Devuelve la fecha/hora actual en UTC formato ISO 8601."""
@@ -311,5 +347,19 @@ async def init_db(db_path: Path) -> None:
             VALUES (?, ?, ?, ?)
             """,
             INITIAL_AREAS,
+        )
+        await db.executemany(
+            """
+            INSERT OR IGNORE INTO alimentos (nombre, unidad_base, kcal, proteina_g, carbos_g, grasas_g)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            INITIAL_ALIMENTOS,
+        )
+        await db.executemany(
+            """
+            INSERT OR IGNORE INTO recetas (nombre, categoria, kcal, proteina_g, es_gustito, notas)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            INITIAL_RECETAS,
         )
         await db.commit()

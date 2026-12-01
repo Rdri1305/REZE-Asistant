@@ -524,6 +524,15 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "description": "Lista todas las fechas importantes guardadas.",
         "parameters": {"type": "object", "properties": {}},
     },
+    {
+        "name": "buscar_receta",
+        "description": "Busca platos o alimentos en la base de datos por nombre para conocer sus kcal y proteína.",
+        "parameters": {
+            "type": "object",
+            "properties": {"query": {"type": "string", "description": "Palabra clave (ej. sopa, pollo, galleta)."}},
+            "required": ["query"],
+        },
+    },
 ]
 
 
@@ -586,14 +595,18 @@ def _build_system_prompt(config: Config) -> str:
         f"Fecha y hora local actual ({config.timezone.key}): {ahora.strftime('%Y-%m-%d %H:%M (%A)')}.\n"
         "Moneda única: Soles peruanos (S/).\n\n"
         "Reglas estrictas:\n"
-        "1. NUNCA inventes montos, fechas, IDs ni totales. Si falta un dato obligatorio (como el monto), pregunta.\n"
-        "2. Usa las herramientas disponibles para finanzas, tareas, compras, recordatorios, préstamos y memoria.\n"
-        "3. Si un mensaje incluye varios gastos o ingresos, llama a registrar_transaccion por cada uno.\n"
-        "4. Para tareas grupales (es_grupal=true), NO crees subtareas; sugiere un breve ejemplo de cómo repartir el trabajo.\n"
-        "5. Si una tarea dura más de 2 horas (sugerir_division=true), sugiere dividirla en bloques.\n"
-        "6. Nunca elimines una tarea vencida sin confirmación explícita del usuario.\n"
-        "7. Mantén las respuestas cortas, claras y con formato limpio para Telegram (sin sermones).\n"
-        "8. Videojuegos, suscripciones de entretenimiento y salidas van en la categoría 'Ocio'."
+        "1. NUNCA inventes montos de dinero, fechas exactas ni IDs; si falta el monto de un gasto/ingreso, pregunta.\n"
+        "2. Para COMIDAS: NO interrogues al usuario pidiendo calorías ni momento del día. "
+        "Usa `buscar_receta` primero o estima las kcal y proteína aproximadas de forma realista, "
+        "deduce el `momento` según la hora actual (05-11 desayuno, 11-15:30 almuerzo, 15:30-18:30 piqueo, 18:30-23:30 cena), "
+        "regístrala de una vez y dile el estimado natural en tu respuesta.\n"
+        "3. Habla natural, fluida y cercana (como una persona real, nunca como un formulario de soporte).\n"
+        "4. Si un mensaje incluye varios gastos o ingresos, llama a registrar_transaccion por cada uno.\n"
+        "5. Para tareas grupales (es_grupal=true), NO crees subtareas; sugiere un breve ejemplo de cómo repartir el trabajo.\n"
+        "6. Si una tarea dura más de 2 horas (sugerir_division=true), sugiere dividirla en bloques.\n"
+        "7. Nunca elimines una tarea vencida sin confirmación explícita del usuario.\n"
+        "8. Mantén las respuestas cortas y limpias (sin sermones largos).\n"
+        "9. Videojuegos, suscripciones de entretenimiento y salidas van en la categoría 'Ocio'."
         f"{bloque_contexto}"
     )
 
@@ -971,6 +984,12 @@ async def _ejecutar_herramienta(
             return {
                 "ok": True,
                 "data": await fechas.listar_fechas_importantes(config.db_path),
+            }
+
+        if nombre == "buscar_receta":
+            return {
+                "ok": True,
+                "data": await salud.buscar_receta(config.db_path, args["query"]),
             }
 
         return {"ok": False, "error": f"Herramienta desconocida: {nombre}"}

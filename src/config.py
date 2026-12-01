@@ -32,6 +32,9 @@ class Config:
     calendar_token_path: Path
     voice_reply_enabled: bool = False
     edge_tts_voice: str = "es-PE-CamilaNeural"
+    rvc_enabled: bool = False
+    rvc_model_path: Path | None = None
+    rvc_index_path: Path | None = None
     backup_password: str | None = None
     backup_dir: Path = BASE_DIR / "backups"
     gdrive_backup_folder_id: str | None = None
@@ -70,6 +73,9 @@ def load_config() -> Config:
     db_rel = os.getenv("DB_PATH", "reze.db").strip()
     db_path = Path(db_rel) if Path(db_rel).is_absolute() else BASE_DIR / db_rel
 
+    rvc_model_raw = os.getenv("RVC_MODEL_PATH", "").strip()
+    rvc_index_raw = os.getenv("RVC_INDEX_PATH", "").strip()
+
     return Config(
         telegram_bot_token=token,
         telegram_allowed_user_id=int(user_id_raw),
@@ -92,6 +98,9 @@ def load_config() -> Config:
         calendar_token_path=BASE_DIR / "token.json",
         voice_reply_enabled=os.getenv("VOICE_REPLY_ENABLED", "false").strip().lower() == "true",
         edge_tts_voice=os.getenv("EDGE_TTS_VOICE", "es-PE-CamilaNeural").strip(),
+        rvc_enabled=os.getenv("RVC_ENABLED", "false").strip().lower() == "true",
+        rvc_model_path=(BASE_DIR / rvc_model_raw) if rvc_model_raw else None,
+        rvc_index_path=(BASE_DIR / rvc_index_raw) if rvc_index_raw else None,
         backup_password=os.getenv("BACKUP_PASSWORD", "").strip() or None,
         backup_dir=BASE_DIR / "backups",
         gdrive_backup_folder_id=os.getenv("GDRIVE_BACKUP_FOLDER_ID", "").strip() or None,

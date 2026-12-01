@@ -287,10 +287,16 @@ async def _enviar_respuesta(update: Update, context: ContextTypes.DEFAULT_TYPE, 
     voz_activa = context.bot_data.get("voice_reply_enabled", config.voice_reply_enabled)
     if voz_activa:
         try:
-            audio_bytes = await voz.texto_a_audio_bytes(texto, config.edge_tts_voice)
+            audio_bytes, fname = await voz.texto_a_audio_bytes(
+                texto,
+                config.edge_tts_voice,
+                rvc_enabled=config.rvc_enabled,
+                rvc_model_path=config.rvc_model_path,
+                rvc_index_path=config.rvc_index_path,
+            )
             buf = io.BytesIO(audio_bytes)
-            buf.name = "reze.mp3"
-            await update.message.reply_audio(audio=buf, filename="reze.mp3", title="REZE")
+            buf.name = fname
+            await update.message.reply_audio(audio=buf, filename=fname, title="REZE")
         except Exception as exc:
             logger.exception("No se pudo generar respuesta de voz: %s", exc)
 

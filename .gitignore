@@ -11,6 +11,7 @@ contexto.md
 personalidad.md
 bloques.yaml
 backups/
+models/
 
 # Python
 __pycache__/
