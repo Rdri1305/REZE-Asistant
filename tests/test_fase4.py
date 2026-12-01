@@ -98,5 +98,5 @@ async def test_estado_sistema_y_limpieza_tts(cfg_f4: Config):
     assert est["disco_libre_gb"] >= 0
     assert "Groq" in est["proveedores_ia"][0]
 
-    limpio = voz.limpiar_markdown_para_tts("*Hola* `mundo` [link](https://x.com)")
+    limpio = voz.limpiar_markdown_para_tts("*Hola* `mundo` 😊🎉 [link](https://x.com)")
     assert limpio == "Hola mundo link"
