@@ -1,0 +1,56 @@
+# PLANTILLA DE CLASIFICACIÓN DE EVENTOS DE GOOGLE CALENDAR
+# Copia este archivo como `bloques.yaml` (ignorado por Git) y personalízalo.
+# Cualquier evento nuevo que no esté aquí se trata como FIJO y REZE te preguntará qué es.
+
+ventana_util:
+  inicio: "07:00"
+  fin: "22:00"
+  bloque_minimo_min: 30
+
+# Eventos fijos (ocupados; REZE nunca agenda tareas encima)
+fijos:
+  - "Desayuno"
+  - "Británico"
+  - "Britanico"
+  - "GYM"
+  - "Trote"
+  - "Cuerda"
+  - "LSK"
+  - "Almuerzo"
+  - "Almorzar"
+  - "Transporte"
+  - "Arquitectura y Diseño de Software"
+  - "Taller de Proyectos Informáticos II"
+  - "Investigación de Operaciones y Simulación"
+  - "Inteligencia de Negocios y Analítica de Datos"
+  - "Fundamentos de Servicio en la Nube"
+  - "Tiempo personal / pareja"
+
+# Eventos flexibles (tiempo libre con uso sugerido; REZE solo propone tareas si son urgentes < 48h o vencidas)
+flexibles:
+  - "Libre"
+  - "Psico"
+  - "Repaso"
+  - "Edición"
+  - "Stream"
+
+# Duración por defecto (en minutos) si el evento en Calendar no tiene duración clara
+duracion_default_min:
+  "Trote": 30
+  "Cuerda": 30
+  "LSK": 30
+
+# Márgenes automáticos antes o después de un evento (no cuentan como tiempo libre)
+margenes:
+  "GYM":
+    antes_min: 30
+    despues_min: 0
+
+# Regreso de universidad presencial: agrega 90 min después de la última clase presencial del día
+clases_presenciales:
+  - "Arquitectura y Diseño de Software"
+  - "Investigación de Operaciones y Simulación"
+  - "Inteligencia de Negocios y Analítica de Datos"
+  - "Fundamentos de Servicio en la Nube"
+regreso_universidad_min: 90
+regreso_solo_si_hay_transporte: true

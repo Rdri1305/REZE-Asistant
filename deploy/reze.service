@@ -1,0 +1,16 @@
+[Unit]
+Description=REZE Asistente Personal (Telegram Bot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=TU_USUARIO_LINUX
+WorkingDirectory=/home/TU_USUARIO_LINUX/reze
+ExecStart=/home/TU_USUARIO_LINUX/reze/.venv/bin/python main.py
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
