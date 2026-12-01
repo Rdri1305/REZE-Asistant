@@ -1,12 +1,37 @@
 """Lógica determinista de salud, mediciones, sueño, catálogo nutricional y gustitos."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 import math
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from src.db import get_db, now_utc_iso, today_local_iso
+
+
+_MOMENTOS_VALIDOS = ("desayuno", "almuerzo", "cena", "piqueo", "gustito")
+
+
+def _hora_local(creado_en: str, tz: ZoneInfo) -> str:
+    """Convierte un timestamp ISO UTC a hora local HH:MM."""
+    try:
+        return datetime.fromisoformat(creado_en).astimezone(tz).strftime("%H:%M")
+    except ValueError:
+        return ""
+
+
+def _row_to_comida(row: Any, tz: ZoneInfo) -> dict[str, Any]:
+    """Serializa una fila de registro_comidas con hora local."""
+    return {
+        "id": row["id"],
+        "fecha": row["fecha"],
+        "hora": _hora_local(row["creado_en"], tz),
+        "momento": row["momento"],
+        "descripcion": row["descripcion"],
+        "kcal": round(float(row["kcal"]), 0),
+        "proteina_g": round(float(row["proteina_g"]), 1),
+        "es_gustito": bool(row["es_gustito"]),
+    }
 
 
 def calcular_grasa_navy(
@@ -301,7 +326,7 @@ async def resumen_nutricion_hoy(
     meta_kcal_dia: float = 2200,
     fecha: str | None = None,
 ) -> dict[str, Any]:
-    """Devuelve kcal y macros acumulados en el día más lo que falta para la meta."""
+    """Devuelve kcal y macros acumulados en el día, lista de comidas y restante."""
     fecha_iso = fecha or today_local_iso(tz)
     async with get_db(db_path) as db:
         cur = await db.execute(
@@ -312,21 +337,177 @@ async def resumen_nutricion_hoy(
                    COALESCE(SUM(grasas_g), 0) AS grasas_g,
                    COUNT(*) AS comidas
             FROM registro_comidas
-            WHERE fecha = ?
+            WHERE fecha = ? AND eliminado = 0
             """,
             (fecha_iso,),
         )
         row = await cur.fetchone()
 
+        cur_lista = await db.execute(
+            """
+            SELECT id, fecha, momento, descripcion, kcal, proteina_g, es_gustito, creado_en
+            FROM registro_comidas
+            WHERE fecha = ? AND eliminado = 0
+            ORDER BY id ASC
+            """,
+            (fecha_iso,),
+        )
+        comidas = [_row_to_comida(r, tz) for r in await cur_lista.fetchall()]
+
     total_kcal = round(float(row["kcal"]), 0)
     return {
         "fecha": fecha_iso,
         "comidas_registradas": int(row["comidas"]),
+        "comidas": comidas,
         "total_kcal": total_kcal,
         "restante_kcal": round(meta_kcal_dia - total_kcal, 0),
         "proteina_g": round(float(row["proteina_g"]), 1),
         "carbos_g": round(float(row["carbos_g"]), 1),
         "grasas_g": round(float(row["grasas_g"]), 1),
+    }
+
+
+async def listar_comidas(
+    db_path: Path,
+    tz: ZoneInfo,
+    fecha: str | None = None,
+    query: str | None = None,
+    limite: int = 20,
+) -> dict[str, Any]:
+    """Lista comidas de una fecha o busca en el historial cuándo se comió algo."""
+    condiciones = ["eliminado = 0"]
+    params: list[Any] = []
+
+    if query and query.strip():
+        condiciones.append("LOWER(descripcion) LIKE LOWER(?)")
+        params.append(f"%{query.strip()}%")
+    elif fecha:
+        date.fromisoformat(fecha)
+        condiciones.append("fecha = ?")
+        params.append(fecha)
+    else:
+        fecha = today_local_iso(tz)
+        condiciones.append("fecha = ?")
+        params.append(fecha)
+
+    where_sql = " AND ".join(condiciones)
+    order_sql = "fecha DESC, id DESC" if (query and query.strip()) else "id ASC"
+    params.append(max(1, min(limite, 50)))
+
+    async with get_db(db_path) as db:
+        cur = await db.execute(
+            f"""
+            SELECT id, fecha, momento, descripcion, kcal, proteina_g, es_gustito, creado_en
+            FROM registro_comidas
+            WHERE {where_sql}
+            ORDER BY {order_sql}
+            LIMIT ?
+            """,
+            params,
+        )
+        items = [_row_to_comida(r, tz) for r in await cur.fetchall()]
+
+    return {
+        "fecha": fecha,
+        "query": query.strip() if query else None,
+        "total": len(items),
+        "comidas": items,
+    }
+
+
+async def editar_comida(
+    db_path: Path,
+    comida_id: int,
+    momento: str | None = None,
+    descripcion: str | None = None,
+    kcal: float | None = None,
+    proteina_g: float | None = None,
+    es_gustito: bool | None = None,
+) -> dict[str, Any]:
+    """Edita una comida registrada activa y devuelve el antes y después."""
+    if momento is not None and momento not in _MOMENTOS_VALIDOS:
+        raise ValueError("Momento debe ser desayuno, almuerzo, cena, piqueo o gustito.")
+    if kcal is not None and kcal < 0:
+        raise ValueError("Las calorías no pueden ser negativas.")
+
+    async with get_db(db_path) as db:
+        cur = await db.execute(
+            """
+            SELECT id, fecha, momento, descripcion, kcal, proteina_g, es_gustito
+            FROM registro_comidas
+            WHERE id = ? AND eliminado = 0
+            """,
+            (comida_id,),
+        )
+        row = await cur.fetchone()
+        if not row:
+            raise ValueError(f"No encontré una comida activa con ID {comida_id}.")
+
+        antes = {
+            "id": row["id"],
+            "fecha": row["fecha"],
+            "momento": row["momento"],
+            "descripcion": row["descripcion"],
+            "kcal": round(float(row["kcal"]), 0),
+            "proteina_g": round(float(row["proteina_g"]), 1),
+            "es_gustito": bool(row["es_gustito"]),
+        }
+
+        nuevo_momento = momento if momento is not None else row["momento"]
+        nueva_desc = descripcion.strip() if descripcion is not None else row["descripcion"]
+        nueva_kcal = float(kcal) if kcal is not None else float(row["kcal"])
+        nueva_prot = float(proteina_g) if proteina_g is not None else float(row["proteina_g"])
+        nuevo_gustito = int(es_gustito) if es_gustito is not None else (1 if nuevo_momento == "gustito" else row["es_gustito"])
+
+        await db.execute(
+            """
+            UPDATE registro_comidas
+            SET momento = ?, descripcion = ?, kcal = ?, proteina_g = ?, es_gustito = ?
+            WHERE id = ?
+            """,
+            (nuevo_momento, nueva_desc, nueva_kcal, nueva_prot, nuevo_gustito, comida_id),
+        )
+        await db.commit()
+
+    despues = {
+        "id": comida_id,
+        "fecha": row["fecha"],
+        "momento": nuevo_momento,
+        "descripcion": nueva_desc,
+        "kcal": round(nueva_kcal, 0),
+        "proteina_g": round(nueva_prot, 1),
+        "es_gustito": bool(nuevo_gustito),
+    }
+    return {"antes": antes, "despues": despues}
+
+
+async def eliminar_comida(db_path: Path, comida_id: int) -> dict[str, Any]:
+    """Realiza un borrado lógico (eliminado = 1) de una comida registrada."""
+    async with get_db(db_path) as db:
+        cur = await db.execute(
+            """
+            SELECT id, fecha, momento, descripcion, kcal, proteina_g
+            FROM registro_comidas
+            WHERE id = ? AND eliminado = 0
+            """,
+            (comida_id,),
+        )
+        row = await cur.fetchone()
+        if not row:
+            raise ValueError(f"No encontré una comida activa con ID {comida_id}.")
+
+        await db.execute("UPDATE registro_comidas SET eliminado = 1 WHERE id = ?", (comida_id,))
+        await db.commit()
+
+    return {
+        "eliminado": {
+            "id": row["id"],
+            "fecha": row["fecha"],
+            "momento": row["momento"],
+            "descripcion": row["descripcion"],
+            "kcal": round(float(row["kcal"]), 0),
+            "proteina_g": round(float(row["proteina_g"]), 1),
+        }
     }
 
 
@@ -338,19 +519,19 @@ async def estado_gustitos(db_path: Path, tz: ZoneInfo) -> dict[str, Any]:
 
     async with get_db(db_path) as db:
         cur_7 = await db.execute(
-            "SELECT COUNT(*) AS c FROM registro_comidas WHERE es_gustito = 1 AND fecha >= ?",
+            "SELECT COUNT(*) AS c FROM registro_comidas WHERE es_gustito = 1 AND eliminado = 0 AND fecha >= ?",
             (hace_7,),
         )
         en_7 = int((await cur_7.fetchone())["c"])
 
         cur_30 = await db.execute(
-            "SELECT COUNT(*) AS c FROM registro_comidas WHERE es_gustito = 1 AND fecha >= ?",
+            "SELECT COUNT(*) AS c FROM registro_comidas WHERE es_gustito = 1 AND eliminado = 0 AND fecha >= ?",
             (hace_30,),
         )
         en_30 = int((await cur_30.fetchone())["c"])
 
         cur_last = await db.execute(
-            "SELECT fecha FROM registro_comidas WHERE es_gustito = 1 ORDER BY fecha DESC LIMIT 1"
+            "SELECT fecha FROM registro_comidas WHERE es_gustito = 1 AND eliminado = 0 ORDER BY fecha DESC LIMIT 1"
         )
         last_row = await cur_last.fetchone()
 

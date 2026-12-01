@@ -496,8 +496,45 @@ TOOL_SPECS: list[dict[str, Any]] = [
     },
     {
         "name": "resumen_nutricion_hoy",
-        "description": "Muestra las kcal y macros consumidos hoy y cuánto falta.",
+        "description": "Muestra las kcal y macros consumidos hoy, la lista de comidas de hoy y cuánto falta.",
         "parameters": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "listar_comidas",
+        "description": "Lista las comidas de una fecha (por defecto hoy) o busca en el historial cuándo se comió algo.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "fecha": {"type": "string", "description": "Fecha YYYY-MM-DD (opcional; si se omite usa hoy)."},
+                "query": {"type": "string", "description": "Palabra clave para buscar cuándo se comió algo (ej. pizza, sopita)."},
+                "limite": {"type": "integer", "description": "Máximo de resultados (opcional)."},
+            },
+        },
+    },
+    {
+        "name": "editar_comida",
+        "description": "Edita una comida registrada (por ID) para corregir descripción, momento, kcal o proteína.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "comida_id": {"type": "integer"},
+                "momento": {"type": "string", "enum": ["desayuno", "almuerzo", "cena", "piqueo", "gustito"]},
+                "descripcion": {"type": "string"},
+                "kcal": {"type": "number"},
+                "proteina_g": {"type": "number"},
+                "es_gustito": {"type": "boolean"},
+            },
+            "required": ["comida_id"],
+        },
+    },
+    {
+        "name": "eliminar_comida",
+        "description": "Elimina lógicamente una comida registrada por su ID.",
+        "parameters": {
+            "type": "object",
+            "properties": {"comida_id": {"type": "integer"}},
+            "required": ["comida_id"],
+        },
     },
     {
         "name": "estado_gustitos",
@@ -563,10 +600,12 @@ _TOOL_GROUPS: dict[str, tuple[tuple[str, ...], set[str]]] = {
     "salud": (
         ("comi", "comí", "desayun", "almorc", "almorz", "cen", "tomé", "tome", "sopita", "sopa",
          "galleta", "kcal", "calor", "prote", "macro", "peso", "cintura", "cuello", "grasa", "medici",
-         "dorm", "sueño", "gustito", "pizza", "hamburguesa", "tequeño", "receta", "kefir", "kéfir", "whey"),
+         "dorm", "sueño", "gustito", "pizza", "hamburguesa", "tequeño", "receta", "kefir", "kéfir", "whey",
+         "cuando", "cuándo", "comidas", "piqueo"),
         {
             "registrar_medicion", "registrar_sueno", "agregar_receta", "sugerir_comidas",
-            "registrar_comida", "resumen_nutricion_hoy", "estado_gustitos", "buscar_receta",
+            "registrar_comida", "resumen_nutricion_hoy", "listar_comidas", "editar_comida",
+            "eliminar_comida", "estado_gustitos", "buscar_receta",
         },
     ),
     "areas_memoria": (
@@ -1019,6 +1058,41 @@ async def _ejecutar_herramienta(
             return {
                 "ok": True,
                 "data": await salud.resumen_nutricion_hoy(config.db_path, config.timezone),
+            }
+
+        if nombre == "listar_comidas":
+            return {
+                "ok": True,
+                "data": await salud.listar_comidas(
+                    db_path=config.db_path,
+                    tz=config.timezone,
+                    fecha=args.get("fecha"),
+                    query=args.get("query"),
+                    limite=int(args.get("limite") or 20),
+                ),
+            }
+
+        if nombre == "editar_comida":
+            return {
+                "ok": True,
+                "data": await salud.editar_comida(
+                    db_path=config.db_path,
+                    comida_id=int(args["comida_id"]),
+                    momento=args.get("momento"),
+                    descripcion=args.get("descripcion"),
+                    kcal=float(args["kcal"]) if args.get("kcal") is not None else None,
+                    proteina_g=float(args["proteina_g"]) if args.get("proteina_g") is not None else None,
+                    es_gustito=bool(args["es_gustito"]) if args.get("es_gustito") is not None else None,
+                ),
+            }
+
+        if nombre == "eliminar_comida":
+            return {
+                "ok": True,
+                "data": await salud.eliminar_comida(
+                    db_path=config.db_path,
+                    comida_id=int(args["comida_id"]),
+                ),
             }
 
         if nombre == "estado_gustitos":

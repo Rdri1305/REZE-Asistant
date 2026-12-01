@@ -66,3 +66,38 @@ async def test_nutricion_recetas_sugerencias_y_gustitos(db_f5: Path):
     g = await salud.estado_gustitos(db_f5, TZ)
     assert g["gustitos_ultimos_30_dias"] >= 1
     assert g["puede_darse_gustito"] is True
+
+
+@pytest.mark.asyncio
+async def test_listar_editar_y_eliminar_comidas(db_f5: Path):
+    c1 = await salud.registrar_comida(
+        db_f5, TZ, "piqueo", "Sopita con cabello de ángel y galleta soda", kcal=180, proteina_g=8.5, fecha="2026-12-01"
+    )
+    await salud.registrar_comida(
+        db_f5, TZ, "gustito", "Pizza", kcal=750, proteina_g=28, es_gustito=True, fecha="2026-11-28"
+    )
+
+    resumen = await salud.resumen_nutricion_hoy(db_f5, TZ, fecha="2026-12-01")
+    assert resumen["comidas_registradas"] == 1
+    assert len(resumen["comidas"]) == 1
+    assert resumen["comidas"][0]["descripcion"] == "Sopita con cabello de ángel y galleta soda"
+    assert len(resumen["comidas"][0]["hora"]) == 5  # HH:MM
+
+    hist = await salud.listar_comidas(db_f5, TZ, query="pizza")
+    assert hist["total"] == 1
+    assert hist["comidas"][0]["fecha"] == "2026-11-28"
+
+    editado = await salud.editar_comida(db_f5, c1["id"], kcal=270, proteina_g=5.5)
+    assert editado["antes"]["kcal"] == 180
+    assert editado["despues"]["kcal"] == 270
+
+    resumen2 = await salud.resumen_nutricion_hoy(db_f5, TZ, fecha="2026-12-01")
+    assert resumen2["total_kcal"] == 270
+    assert resumen2["proteina_g"] == 5.5
+
+    eliminado = await salud.eliminar_comida(db_f5, c1["id"])
+    assert eliminado["eliminado"]["id"] == c1["id"]
+
+    resumen3 = await salud.resumen_nutricion_hoy(db_f5, TZ, fecha="2026-12-01")
+    assert resumen3["comidas_registradas"] == 0
+    assert resumen3["total_kcal"] == 0

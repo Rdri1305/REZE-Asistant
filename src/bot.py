@@ -419,12 +419,22 @@ async def cmd_salud(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     nut = await salud.resumen_nutricion_hoy(config.db_path, config.timezone)
     gust = await salud.estado_gustitos(config.db_path, config.timezone)
     dias_txt = f"{gust['dias_sin_gustito']} día(s)" if gust["dias_sin_gustito"] is not None else "sin registros aún"
+    comidas = nut.get("comidas", [])
+    if comidas:
+        detalle = "\n".join(
+            f"  • [{c['hora'] or '--:--'}] {c['momento']}: {c['descripcion']} ({c['kcal']:.0f} kcal, {c['proteina_g']}g P)"
+            for c in comidas
+        )
+        bloque_comidas = f"\n\n🍽 <b>Comidas de hoy ({len(comidas)}):</b>\n{detalle}"
+    else:
+        bloque_comidas = "\n\n🍽 Sin comidas registradas hoy."
 
     await update.message.reply_text(
         f"🥗 <b>Salud y nutrición ({nut['fecha']})</b>\n"
         f"• Calorías hoy: <code>{nut['total_kcal']:.0f} kcal</code> (quedan {nut['restante_kcal']:.0f} kcal)\n"
         f"• Macros: P {nut['proteina_g']}g · C {nut['carbos_g']}g · G {nut['grasas_g']}g\n"
-        f"• Días sin gustito: {dias_txt} (7d: {gust['gustitos_ultimos_7_dias']} · 30d: {gust['gustitos_ultimos_30_dias']})",
+        f"• Días sin gustito: {dias_txt} (7d: {gust['gustitos_ultimos_7_dias']} · 30d: {gust['gustitos_ultimos_30_dias']})"
+        f"{bloque_comidas}",
         parse_mode="HTML",
     )
 

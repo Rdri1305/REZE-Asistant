@@ -223,6 +223,7 @@ CREATE TABLE IF NOT EXISTS registro_comidas (
     carbos_g REAL NOT NULL DEFAULT 0,
     grasas_g REAL NOT NULL DEFAULT 0,
     es_gustito INTEGER NOT NULL DEFAULT 0,
+    eliminado INTEGER NOT NULL DEFAULT 0,
     creado_en TEXT NOT NULL
 );
 
@@ -288,6 +289,7 @@ INITIAL_RECETAS: list[tuple[str, str, float, float, int, str]] = [
     ("Arroz chaufa casero (A3)", "almuerzo", 670, 46, 0, "1.5 tazas arroz + 150g pechuga + 1 huevo + verduras"),
     ("Estofado o saltado de pollo (A4)", "almuerzo", 665, 48, 0, "150g pechuga + 1 papa + 1 taza arroz"),
     ("Sopa con fideos cabello de ángel", "almuerzo", 180, 6, 0, "Plato de caldo con fideos; si se acompaña con segundo, bajar arroz a 1/2-3/4 taza"),
+    ("Galleta soda (1 paquete)", "piqueo", 140, 3, 0, "Paquete individual clásico (~34-38g)"),
     ("Sopita proteica (C1)", "cena", 330, 31, 0, "500ml caldo verduras + 120g pechuga o 2 huevos + 1/2 papa"),
     ("Salteado ligero (C2)", "cena", 335, 30, 0, "120g pechuga con verduras + 1/2 taza arroz"),
     ("Ensalada proteica (C3)", "cena", 325, 41, 0, "150g pechuga + verduras + 1 huevo duro"),
@@ -337,6 +339,11 @@ async def init_db(db_path: Path) -> None:
             await db.execute("ALTER TABLE sesiones ADD COLUMN cantidad REAL")
         if "unidad" not in ses_cols:
             await db.execute("ALTER TABLE sesiones ADD COLUMN unidad TEXT")
+
+        com_cursor = await db.execute("PRAGMA table_info(registro_comidas)")
+        com_cols = {row["name"] for row in await com_cursor.fetchall()}
+        if "eliminado" not in com_cols:
+            await db.execute("ALTER TABLE registro_comidas ADD COLUMN eliminado INTEGER NOT NULL DEFAULT 0")
         await db.executemany(
             "INSERT OR IGNORE INTO categorias (nombre, tipo) VALUES (?, ?)",
             INITIAL_CATEGORIES,
