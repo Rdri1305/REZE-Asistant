@@ -2,7 +2,20 @@
 
 import sys
 
-from rvc_python.infer import RVCInference
+import torch
+
+# PyTorch >= 2.6 cambió weights_only=True por defecto, lo que rompe fairseq/hubert_base.pt.
+_orig_torch_load = torch.load
+
+
+def _torch_load_compat(*args, **kwargs):
+    kwargs.setdefault("weights_only", False)
+    return _orig_torch_load(*args, **kwargs)
+
+
+torch.load = _torch_load_compat
+
+from rvc_python.infer import RVCInference  # noqa: E402
 
 
 def main() -> None:

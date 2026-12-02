@@ -48,7 +48,7 @@ async def _aplicar_rvc_subprocess(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        _, stderr = await asyncio.wait_for(proc.communicate(), timeout=60.0)
+        _, stderr = await asyncio.wait_for(proc.communicate(), timeout=90.0)
         if proc.returncode != 0 or not tmp_out.exists():
             raise RuntimeError(stderr.decode("utf-8", errors="replace").strip() or "Error en RVC")
         return tmp_out.read_bytes()
