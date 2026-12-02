@@ -1422,4 +1422,4 @@ async def evolucionar_personalidad_si_toca(config: Config, cada_mensajes: int = 
 
     res = memoria.actualizar_personalidad(config.personality_path, sugerencia)
     logger.info("Personalidad evolucionada automáticamente: %s", sugerencia)
-    return {"actualizado": True, "rasgo": sugerencia, **res}
+    return {**res, "actualizado": True, "rasgo": sugerencia}
