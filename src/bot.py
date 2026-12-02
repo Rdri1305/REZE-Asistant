@@ -1,6 +1,7 @@
 """Bot de Telegram para REZE."""
 
 from datetime import datetime, timedelta
+import asyncio
 import io
 import logging
 
@@ -237,6 +238,7 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await _guardar_chat(config, "usuario", f"[Audio] {texto}")
         await _guardar_chat(config, "reze", respuesta)
         await memoria.compactar_historial(config)
+        asyncio.create_task(ia.evolucionar_personalidad_si_toca(config))
         await update.message.reply_text(f"🎙️ _\"{texto}\"_\n\n{respuesta}", parse_mode="Markdown")
     except Exception as exc:
         logger.exception("Error procesando nota de voz: %s", exc)
@@ -384,6 +386,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         await _guardar_chat(config, "usuario", texto)
         await _guardar_chat(config, "reze", respuesta)
         await memoria.compactar_historial(config)
+        asyncio.create_task(ia.evolucionar_personalidad_si_toca(config))
         await _enviar_respuesta(update, context, respuesta)
     except Exception as exc:
         logger.exception("Error procesando mensaje con IA: %s", exc)

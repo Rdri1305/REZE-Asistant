@@ -1348,3 +1348,78 @@ async def transcribir_audio(config: Config, audio_bytes: bytes, filename: str = 
             logger.warning("Gemini audio falló (%s).", exc)
 
     raise RuntimeError("No se pudo transcribir el audio con ningún proveedor.")
+
+
+async def _resumir_texto_simple(config: Config, prompt: str) -> str | None:
+    """Ejecuta una llamada ligera sin herramientas para análisis internos (ej. evolución)."""
+    if config.groq_api_key:
+        for g_model in list(dict.fromkeys([config.groq_model, "openai/gpt-oss-20b"])):
+            try:
+                client = AsyncOpenAI(
+                    base_url="https://api.groq.com/openai/v1",
+                    api_key=config.groq_api_key,
+                    timeout=PROVIDER_TIMEOUT_SEC,
+                    max_retries=0,
+                )
+                resp = await asyncio.wait_for(
+                    client.chat.completions.create(
+                        model=g_model,
+                        messages=[{"role": "user", "content": prompt}],
+                        temperature=0.2,
+                    ),
+                    timeout=PROVIDER_TIMEOUT_SEC,
+                )
+                return (resp.choices[0].message.content or "").strip()
+            except Exception as exc:
+                logger.warning("Evolución Groq (%s) falló: %s", g_model, exc)
+
+    for key in config.gemini_api_keys:
+        try:
+            gclient = genai.Client(api_key=key)
+            resp = await asyncio.wait_for(
+                gclient.aio.models.generate_content(
+                    model=config.gemini_model_flash,
+                    contents=prompt,
+                ),
+                timeout=PROVIDER_TIMEOUT_SEC,
+            )
+            return (resp.text or "").strip()
+        except Exception as exc:
+            logger.warning("Evolución Gemini falló: %s", exc)
+    return None
+
+
+async def evolucionar_personalidad_si_toca(config: Config, cada_mensajes: int = 8) -> dict[str, Any]:
+    """Cada `cada_mensajes` mensajes del usuario, revisa el historial y ajusta `personalidad.md`."""
+    async with get_db(config.db_path) as db:
+        cur_cnt = await db.execute(
+            "SELECT COUNT(*) AS total FROM historial_chat WHERE rol = 'usuario'"
+        )
+        total_usuario = int((await cur_cnt.fetchone())["total"])
+
+    if total_usuario == 0 or total_usuario % cada_mensajes != 0:
+        return {"actualizado": False, "motivo": "no_toca"}
+
+    personalidad_actual = _leer_archivo(config.personality_path, 3000)
+    if len(personalidad_actual.split()) >= memoria.MAX_WORDS_PERSONALITY - 30:
+        return {"actualizado": False, "motivo": "limite_palabras"}
+
+    ultimos = await _cargar_historial_raw(config, limite=12)
+    charla = "\n".join(f"{rol}: {texto}" for rol, texto in ultimos)
+
+    prompt = (
+        "Analiza esta conversación reciente entre el usuario y REZE.\n"
+        f"Personalidad actual:\n{personalidad_actual}\n\n"
+        f"Últimos mensajes:\n{charla}\n\n"
+        "Si detectas algún rasgo nuevo sobre cómo prefiere que le hablen (tono, humor, nivel de confianza, "
+        "qué le molesta o qué le gusta) que NO esté ya en la personalidad actual, responde SOLO con 1 frase corta "
+        "(máximo 15 palabras) para agregar en 'Evolución'. Si no hay nada nuevo, responde exactamente: NADA"
+    )
+
+    sugerencia = await _resumir_texto_simple(config, prompt)
+    if not sugerencia or sugerencia.upper().startswith("NADA"):
+        return {"actualizado": False, "motivo": "sin_cambios"}
+
+    res = memoria.actualizar_personalidad(config.personality_path, sugerencia)
+    logger.info("Personalidad evolucionada automáticamente: %s", sugerencia)
+    return {"actualizado": True, "rasgo": sugerencia, **res}
