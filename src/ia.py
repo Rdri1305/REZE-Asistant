@@ -679,7 +679,7 @@ def _leer_archivo(path, limite: int) -> str:
 
 def _build_system_prompt(config: Config) -> str:
     ahora = datetime.now(config.timezone)
-    personalidad = _leer_archivo(config.personality_path, 3000)
+    personalidad = _leer_archivo(config.personality_path, 4500)
     contexto = _leer_archivo(config.context_path, 6000)
 
     bloque_personalidad = (
