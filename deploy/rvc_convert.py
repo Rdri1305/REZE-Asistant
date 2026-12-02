@@ -26,7 +26,7 @@ def main() -> None:
 
     inp, out, model_pth = sys.argv[1], sys.argv[2], sys.argv[3]
     index_pth = sys.argv[4] if len(sys.argv) > 4 else ""
-    pitch = int(sys.argv[5]) if len(sys.argv) > 5 else 3
+    pitch = int(sys.argv[5]) if len(sys.argv) > 5 else 0
 
     rvc = RVCInference(device="cpu:0")
     rvc.load_model(model_pth, index_path=index_pth)
@@ -34,10 +34,10 @@ def main() -> None:
         rvc.set_params(
             f0up_key=pitch,
             f0method="rmvpe",
-            index_rate=0.6,
+            index_rate=0.2,
             filter_radius=3,
             rms_mix_rate=0.25,
-            protect=0.4,
+            protect=0.5,
         )
     rvc.infer_file(inp, out)
 

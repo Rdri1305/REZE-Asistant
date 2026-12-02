@@ -36,7 +36,7 @@ class Config:
     rvc_python_bin: Path | None = None
     rvc_model_path: Path | None = None
     rvc_index_path: Path | None = None
-    rvc_pitch: int = 3
+    rvc_pitch: int = 0
     backup_password: str | None = None
     backup_dir: Path = BASE_DIR / "backups"
     gdrive_backup_folder_id: str | None = None
@@ -105,7 +105,7 @@ def load_config() -> Config:
         rvc_python_bin=Path(rvc_python_raw).expanduser() if rvc_python_raw else None,
         rvc_model_path=(BASE_DIR / rvc_model_raw) if rvc_model_raw else None,
         rvc_index_path=(BASE_DIR / rvc_index_raw) if rvc_index_raw else None,
-        rvc_pitch=int(os.getenv("RVC_PITCH", "3").strip() or "3"),
+        rvc_pitch=int(os.getenv("RVC_PITCH", "0").strip() or "0"),
         backup_password=os.getenv("BACKUP_PASSWORD", "").strip() or None,
         backup_dir=BASE_DIR / "backups",
         gdrive_backup_folder_id=os.getenv("GDRIVE_BACKUP_FOLDER_ID", "").strip() or None,
