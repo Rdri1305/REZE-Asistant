@@ -296,6 +296,7 @@ async def _enviar_respuesta(update: Update, context: ContextTypes.DEFAULT_TYPE, 
                 rvc_python_bin=config.rvc_python_bin,
                 rvc_model_path=config.rvc_model_path,
                 rvc_index_path=config.rvc_index_path,
+                rvc_pitch=config.rvc_pitch,
             )
             buf = io.BytesIO(audio_bytes)
             buf.name = fname

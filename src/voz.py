@@ -32,6 +32,7 @@ async def _aplicar_rvc_subprocess(
     python_bin: Path,
     model_path: Path,
     index_path: Path | None = None,
+    pitch: int = 3,
 ) -> bytes:
     """Ejecuta deploy/rvc_convert.py en el entorno Python 3.10 aislado."""
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -40,8 +41,8 @@ async def _aplicar_rvc_subprocess(
         tmp_in.write_bytes(input_bytes)
 
         cmd = [str(python_bin), str(RVC_SCRIPT), str(tmp_in), str(tmp_out), str(model_path)]
-        if index_path and index_path.exists():
-            cmd.append(str(index_path))
+        cmd.append(str(index_path) if (index_path and index_path.exists()) else "")
+        cmd.append(str(pitch))
 
         proc = await asyncio.create_subprocess_exec(
             *cmd,
@@ -56,11 +57,12 @@ async def _aplicar_rvc_subprocess(
 
 async def texto_a_audio_bytes(
     texto: str,
-    voice: str = "es-PE-CamilaNeural",
+    voice: str = "es-MX-DaliaNeural",
     rvc_enabled: bool = False,
     rvc_python_bin: Path | None = None,
     rvc_model_path: Path | None = None,
     rvc_index_path: Path | None = None,
+    rvc_pitch: int = 3,
 ) -> tuple[bytes, str]:
     """Convierte texto en audio (bytes, nombre_archivo) usando edge-tts y RVC opcional."""
     limpio = limpiar_markdown_para_tts(texto)
@@ -78,7 +80,7 @@ async def texto_a_audio_bytes(
         py_bin = rvc_python_bin if (rvc_python_bin and rvc_python_bin.exists()) else Path(sys.executable)
         try:
             wav_bytes = await _aplicar_rvc_subprocess(
-                base_bytes, py_bin, rvc_model_path, rvc_index_path
+                base_bytes, py_bin, rvc_model_path, rvc_index_path, pitch=rvc_pitch
             )
             return wav_bytes, "reze.wav"
         except Exception as exc:

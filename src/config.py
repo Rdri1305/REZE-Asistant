@@ -31,11 +31,12 @@ class Config:
     calendar_credentials_path: Path
     calendar_token_path: Path
     voice_reply_enabled: bool = False
-    edge_tts_voice: str = "es-PE-CamilaNeural"
+    edge_tts_voice: str = "es-MX-DaliaNeural"
     rvc_enabled: bool = False
     rvc_python_bin: Path | None = None
     rvc_model_path: Path | None = None
     rvc_index_path: Path | None = None
+    rvc_pitch: int = 3
     backup_password: str | None = None
     backup_dir: Path = BASE_DIR / "backups"
     gdrive_backup_folder_id: str | None = None
@@ -99,11 +100,12 @@ def load_config() -> Config:
         calendar_credentials_path=BASE_DIR / "credentials.json",
         calendar_token_path=BASE_DIR / "token.json",
         voice_reply_enabled=os.getenv("VOICE_REPLY_ENABLED", "false").strip().lower() == "true",
-        edge_tts_voice=os.getenv("EDGE_TTS_VOICE", "es-PE-CamilaNeural").strip(),
+        edge_tts_voice=os.getenv("EDGE_TTS_VOICE", "es-MX-DaliaNeural").strip(),
         rvc_enabled=os.getenv("RVC_ENABLED", "false").strip().lower() == "true",
         rvc_python_bin=Path(rvc_python_raw).expanduser() if rvc_python_raw else None,
         rvc_model_path=(BASE_DIR / rvc_model_raw) if rvc_model_raw else None,
         rvc_index_path=(BASE_DIR / rvc_index_raw) if rvc_index_raw else None,
+        rvc_pitch=int(os.getenv("RVC_PITCH", "3").strip() or "3"),
         backup_password=os.getenv("BACKUP_PASSWORD", "").strip() or None,
         backup_dir=BASE_DIR / "backups",
         gdrive_backup_folder_id=os.getenv("GDRIVE_BACKUP_FOLDER_ID", "").strip() or None,
